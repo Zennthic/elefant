@@ -12,7 +12,7 @@ import { createServer } from 'node:http';
 
 process.env.INTERNAL_SERVICE_TOKEN ||= 'selftest-token';
 const { render } = await import('../server.mjs');
-const { describeError, FONT_STACK } = await import('../lib.mjs');
+const { describeError } = await import('../lib.mjs');
 
 const flow = 'flowchart TD\n  A[Log in] --> B[Check password]\n  B --> C[Home]';
 
@@ -45,13 +45,16 @@ assert.ok(richPng.size && richPng.size.width > 600, `rich fixture laid out at ${
 assert.ok(pngWidth(richPng.png) >= 2 * richPng.size.width,
   `rich fixture PNG is ${pngWidth(richPng.png)}px wide for a ${richPng.size.width}px diagram`);
 
-// Card #418: Mermaid blanks a themeVariables value with a hyphen in it, so
-// this stack reaches the SVG as no font at all. Labels must then inherit the
-// page's sans stack (the wiki's), never Chromium's default serif.
+// Card #418: Mermaid blanks a themeVariables value with a hyphen in it. Mermaid
+// 11 then wrote no font at all and labels inherited the page's stack; Mermaid
+// 13 falls back to its own default sans stack, the one every plain diagram
+// gets, in the wiki's browser as here. Either way labels must draw in a sans
+// face, the same one a plain diagram draws in, and never Chromium's serif.
 const hyphenFont = '---\nconfig:\n  themeVariables:\n    fontFamily: Inter, Arial, sans-serif\n---\n' + flow;
 const fontPng = await render(hyphenFont, 'png');
 assert.ok(fontPng.ok, JSON.stringify(fontPng.error));
-assert.equal(fontPng.font, FONT_STACK.replace("'Segoe UI'", '"Segoe UI"'), `labels drew in ${fontPng.font}`);
+assert.ok(fontPng.font && /\bsans-serif\b/.test(fontPng.font), `labels drew in ${fontPng.font}`);
+assert.equal(fontPng.font, png.font, `labels drew in ${fontPng.font}, a plain diagram in ${png.font}`);
 
 const again = await render(flow, 'png');
 assert.equal(again.cached, true, 'a repeated render should come from the cache');

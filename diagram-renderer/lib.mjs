@@ -10,9 +10,10 @@ export const MAX_SOURCE_BYTES = 64 * 1024;
 // The wiki's own sans stack (--font-sans in memory-ui/static/appearance.css;
 // a test keeps the two equal). Mermaid writes the diagram's font onto its SVG,
 // but it silently blanks a themeVariables value with a hyphen in it, so
-// `fontFamily: Inter, Arial, sans-serif` comes out as no font at all. In the
-// wiki the labels then inherit the page's font; here they inherit this one,
-// so both draw the same face. Without it Chromium's default is a serif.
+// `fontFamily: Inter, Arial, sans-serif` is dropped. Mermaid 11 then wrote no
+// font and labels inherited the page's (the wiki's there, this one here);
+// Mermaid 13 falls back to its own default sans stack instead, in both places.
+// This stack stays as the page font so nothing inherits Chromium's serif.
 // Inter is installed in the image (fonts-inter, OFL-1.1).
 export const FONT_STACK = "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 

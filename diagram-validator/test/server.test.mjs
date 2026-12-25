@@ -24,7 +24,7 @@ const post = (body, token = 'test-token') => fetch(`${base}/validate`, {
 test('health answers without a token', async () => {
   const r = await fetch(`${base}/health`);
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).mermaid, '11.16.1');
+  assert.equal((await r.json()).mermaid, '13.0.0');
 });
 
 test('validate needs the peer token', async () => {

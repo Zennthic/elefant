@@ -11,6 +11,8 @@
 // 8 of what the agent wrote. toSourceLine() replays those deletions while
 // remembering, for each surviving character, where it came from.
 //
+// Mermaid 13 counts its error lines in the stored source itself; see
+// describeError. The mapping below is kept for any message without that form.
 // The patterns are copied from mermaid 11.16.1 (src/preprocess.ts,
 // src/diagram-api/{frontmatter,comments,regexes}.ts, flowParser.ts). The
 // tests run the real parser on sources with each kind of preamble, so a
@@ -109,9 +111,16 @@ export function describeError(err, source) {
   const message = String(err?.message || 'Mermaid could not parse the source').slice(0, 2000);
   const nLines = source.split('\n').length;
   const clamp = (n) => Math.min(Math.max(n, 1), nLines);
-  if (err?.name === 'UnknownDiagramError') {
+  if (err?.name === 'UnknownDiagramError' || /^No diagram type detected/.test(message)) {
     return { message, line: firstMeaningfulLine(source) };
   }
+  // Mermaid 13 reports every syntax error, bad front matter YAML included, as
+  // "Error at line N, column M: ...", counted in the source exactly as given
+  // (front matter, directives and comments included). N is already the stored
+  // line, so it must not go through toSourceLine, which undoes the stripping
+  // that Mermaid 11's parser did.
+  const at = message.match(/^Error at line (\d+), column \d+/);
+  if (at) return { message, line: clamp(Number(at[1])) };
   if (err?.name === 'YAMLException') {
     const m = message.match(/\((\d+):\d+\)/);
     return { message, line: m ? clamp(Number(m[1]) + 1) : 1 };

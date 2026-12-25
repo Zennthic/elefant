@@ -59,7 +59,9 @@ export const BROKEN = [
   ['blank lines after a brace', 'flowchart TD\n  A{x}\n\n\n  A --> B\n' + B, 6],
   ['a Langium grammar (pie)', '---\ntitle: x\n---\npie\n  %% c\n  "a": 1\n  "b" x', 7],
   ['a sequence diagram', '---\ntitle: x\n---\nsequenceDiagram\n  %% c\n  A->>B: hi\n  A-x\n', 7],
-  ['bad YAML in the front matter', '---\ntitle: [x\n---\nflowchart TD\n  A-->B', 3],
+  // The unclosed `[` is on line 2. Mermaid 11's YAML parser only noticed at the
+  // end of the block (line 3); Mermaid 13 points at the `[` itself.
+  ['bad YAML in the front matter', '---\ntitle: [x\n---\nflowchart TD\n  A-->B', 2],
   ['an unclosed bracket', 'flowchart TD\n  A[x] --> B[\n  B-->C', 2],
   ['an unknown diagram type', '%% x\nflowchat TD\n  A-->B', 2],
 ];
