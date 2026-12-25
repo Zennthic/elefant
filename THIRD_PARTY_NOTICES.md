@@ -46,9 +46,9 @@ taken from esbuild's metafile, so it names only the packages the bundle contains
 | [@tiptap/pm](https://www.npmjs.com/package/@tiptap/pm) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
 | [@tiptap/starter-kit](https://www.npmjs.com/package/@tiptap/starter-kit) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
 | [entities](https://www.npmjs.com/package/entities) | 4.5.0 | BSD-2-Clause | Copyright (c) Felix Böhm |
-| [linkify-it](https://www.npmjs.com/package/linkify-it) | 5.0.2 | MIT | Copyright (c) 2015 Vitaly Puzrin. |
+| [linkify-it](https://www.npmjs.com/package/linkify-it) | 5.0.4 | MIT | Copyright (c) 2015 Vitaly Puzrin. |
 | [linkifyjs](https://www.npmjs.com/package/linkifyjs) | 4.3.3 | MIT | Copyright (c) 2024 Nick Frasser |
-| [markdown-it](https://www.npmjs.com/package/markdown-it) | 14.3.2 | MIT | Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin. |
+| [markdown-it](https://www.npmjs.com/package/markdown-it) | 14.4.0 | MIT | Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin. |
 | [markdown-it-task-lists](https://www.npmjs.com/package/markdown-it-task-lists) | 2.1.1 | ISC | Copyright (c) 2016, Revin Guillen |
 | [mdurl](https://www.npmjs.com/package/mdurl) | 2.0.0 | MIT | Copyright (c) 2015 Vitaly Puzrin, Alex Kocharin. |
 | [orderedmap](https://www.npmjs.com/package/orderedmap) | 2.1.1 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
@@ -164,8 +164,8 @@ Where a package offers a choice of licenses, Elefant takes the permissive one
 | [dagre-d3-es](https://www.npmjs.com/package/dagre-d3-es) | 7.0.14 | MIT | Copyright (c) 2022-2024 Thibaut Lassalle, David Newell, Alois Klink, Sidharth Vinod and dagre-es contributors |
 | [dayjs](https://www.npmjs.com/package/dayjs) | 1.11.23 | MIT | Copyright (c) 2018-present, iamkun |
 | [delaunator](https://www.npmjs.com/package/delaunator) | 5.1.0 | ISC | Copyright (c) 2026, Mapbox |
-| [dompurify](https://www.npmjs.com/package/dompurify) | 3.4.16 | (MPL-2.0 OR Apache-2.0) | Copyright (c) Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/) |
-| [es-toolkit](https://www.npmjs.com/package/es-toolkit) | 1.52.0 | MIT | Copyright (c) 2024 Viva Republica, Inc. |
+| [dompurify](https://www.npmjs.com/package/dompurify) | 3.5.2 | (MPL-2.0 OR Apache-2.0) | Copyright (c) Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/) |
+| [es-toolkit](https://www.npmjs.com/package/es-toolkit) | 1.54.0 | MIT | Copyright (c) 2024 Viva Republica, Inc. |
 | [hachure-fill](https://www.npmjs.com/package/hachure-fill) | 0.5.2 | MIT | Copyright (c) 2023 Preet Shihn |
 | [iconv-lite](https://www.npmjs.com/package/iconv-lite) | 0.6.3 | MIT | Copyright (c) 2011 Alexander Shtuchkin |
 | [import-meta-resolve](https://www.npmjs.com/package/import-meta-resolve) | 4.2.0 | MIT | Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com> |
@@ -339,7 +339,7 @@ THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRE
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### linkify-it@5.0.2
+### linkify-it@5.0.4
 
 ```
 Copyright (c) 2015 Vitaly Puzrin.
@@ -390,7 +390,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### markdown-it@14.3.2
+### markdown-it@14.4.0
 
 ```
 Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.
@@ -684,7 +684,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @chevrotain/types@11.1.2, dompurify@3.4.16
+### @chevrotain/types@11.1.2, dompurify@3.5.2
 
 ```
 Apache License
@@ -1616,7 +1616,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### es-toolkit@1.52.0
+### es-toolkit@1.54.0
 
 ```
 MIT License
