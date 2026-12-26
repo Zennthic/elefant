@@ -12,7 +12,7 @@ uvicorn[standard]==0.57.0
 python-multipart==0.0.34
 sqlalchemy==2.1.10
 psycopg2-binary==2.9.13
-cryptography==50.0.1
+cryptography==51.0.1
 httpx==0.29.0
 PyJWT[crypto]==2.15.1
 python3-saml==1.16.0
