@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 
 BASE = os.environ.get("BASE_URL", "http://nginx:8080")
-STATE = os.environ.get("STATE_FILE", "/tmp/elefant-search-state.json")
+STATE = "/tmp/elefant-search-state.json"  # inside the client container
 MODEL = "ci-bag-of-words"
 SIZE = 768
 ORG = "ci-farm"
