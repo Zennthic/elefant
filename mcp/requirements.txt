@@ -4,4 +4,4 @@
 # verified-good release (has fastmcp, without the 1.6.0 kb:// resource bug).
 mcp[cli]==1.30.0
 httpx==0.29.0
-uvicorn==0.55.0
+uvicorn==0.58.0
