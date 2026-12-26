@@ -928,6 +928,10 @@ _TOO_LONG_RE = re.compile(
     r"|(?:input|prompt|text)\S* (?:is|are) too long|must have less than \d+ tokens",
     re.IGNORECASE,
 )
+# llama.cpp's "input (2109 tokens) is too large to process. ... (current batch
+# size: 2048)", which carries its numbers in the sentence only.
+_TOO_LONG_NUMBERS_RE = re.compile(
+    r"\((\d+) tokens\).*?(?:batch size: |context size \()(\d+)", re.IGNORECASE | re.DOTALL)
 _EMBED_MAX_CUTS = 12
 
 
@@ -944,14 +948,12 @@ def _shorter_input(text: str, resp) -> Optional[str]:
     if not _TOO_LONG_RE.search(resp.text or ""):
         return None
     keep = 0.75
-    try:
-        err = resp.json()["error"]
-        used, limit = int(err["n_prompt_tokens"]), int(err["n_ctx"])
+    said = _TOO_LONG_NUMBERS_RE.search(resp.text)
+    if said:
+        used, limit = int(said[1]), int(said[2])
         if 0 < limit < used:
             # A little under, because tokens are not spread evenly.
             keep = limit / used * 0.98
-    except (ValueError, KeyError, TypeError):
-        pass
     return text[:max(1, int(len(text) * keep))]
 
 

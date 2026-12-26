@@ -40,8 +40,8 @@ def _llama_context(used, limit):
 
 
 def _llama_batch(used, limit):
-    return 500, {"error": {
-        "code": 500, "type": "server_error",
+    return 400, {"error": {
+        "code": 400, "type": "invalid_request_error",
         "message": f"input ({used} tokens) is too large to process. increase the physical batch size "
                    f"(current batch size: {limit})"}}
 
@@ -62,8 +62,9 @@ def test_long_text_is_cut_until_the_server_takes_it(monkeypatch, refuse):
     assert len(seen[-1]) >= 2048 * 0.7   # not cut further than it has to be
 
 
-def test_the_servers_own_numbers_need_one_retry(monkeypatch):
-    seen = _server(monkeypatch, 2048, _llama_context)
+@pytest.mark.parametrize("refuse", [_llama_context, _llama_batch])
+def test_the_servers_own_numbers_need_one_retry(monkeypatch, refuse):
+    seen = _server(monkeypatch, 2048, refuse)
     fn = _backend()
     seen.clear()
     fn("a" * 8000)
