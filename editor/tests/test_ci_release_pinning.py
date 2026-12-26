@@ -357,7 +357,7 @@ def test_hyphenated_job_ids_are_referenced_with_brackets(workflow_text):
     """`needs.pin-release.result` is SUBTRACTION in a workflow expression: it
     evaluates to a number, so the condition guarding on it is true whatever the
     job actually did. Same trap `needs.test-ui` was already written around."""
-    for job_id in ("pin-release", "test-ui"):
+    for job_id in ("pin-release", "search-check", "test-ui"):
         bad = f"needs.{job_id}."
         assert bad not in workflow_text, (
             f"`{bad}result` parses as subtraction; use needs['{job_id}'].result"
