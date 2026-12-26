@@ -16,7 +16,7 @@ cryptography==50.0.1
 httpx==0.29.0
 PyJWT[crypto]==2.15.1
 python3-saml==1.16.0
-cachetools==7.2.0
+cachetools==8.0.5
 bcrypt==5.1.0
 pyotp==2.12.5
 qrcode[pil]==8.3
