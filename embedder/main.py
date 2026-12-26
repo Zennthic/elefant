@@ -2939,13 +2939,13 @@ def search(
             )
 
     fetch = max(limit * 4, 50) if ctx and not _is_admin(ctx) else limit
-    hits = qdrant().search(
+    hits = qdrant().query_points(
         collection_name=_wiki_coll(tenant_slug),
-        query_vector=vec,
+        query=vec,
         query_filter=query_filter,
         limit=fetch,
         with_payload=True,
-    )
+    ).points
 
     allowed_sources = None
     if ctx and not _is_admin(ctx):
@@ -3010,22 +3010,22 @@ def search_unified(
     per_source = max(limit, 10)
 
     def _wiki_hits():
-        return qdrant().search(
+        return qdrant().query_points(
             collection_name=wiki_collection,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=per_source,
             with_payload=True,
-        )
+        ).points
 
     def _memory_hits():
-        return qdrant().search(
+        return qdrant().query_points(
             collection_name=memory_collection,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=per_source,
             with_payload=True,
-        )
+        ).points
 
     mem_ok, mem_stored_dim = _memory_coll_dim_ok(memory_collection)
     if not mem_ok:
@@ -4343,13 +4343,13 @@ def search_memories(
     # "tag starts with owner: AND that tag's suffix is in this set"
     fetch_limit = max(limit * 4, 50)
     try:
-        hits = qdrant().search(
+        hits = qdrant().query_points(
             collection_name=coll,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=fetch_limit,
             with_payload=True,
-        )
+        ).points
     except Exception as exc:
         log.warning("Memory search failed on %r: %s", coll, _qdrant_error_detail(exc))
         return {"query": q, "results": []}

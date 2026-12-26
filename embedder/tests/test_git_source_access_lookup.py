@@ -27,7 +27,7 @@ def test_lookup_failure_returns_empty_set(monkeypatch):
 def client(monkeypatch):
     import main
     mock_q = MagicMock()
-    mock_q.search.return_value = [
+    mock_q.query_points.return_value.points = [
         SimpleNamespace(score=0.9, payload={
             "source_type": "git_source", "source_id": "src-private",
             "path": "repo/secret.py", "title": "secret.py",

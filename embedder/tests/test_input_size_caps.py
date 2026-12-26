@@ -17,7 +17,7 @@ HEADERS = {"X-Auth-Org-Slug": "acme", "X-Auth-User-Id": "u-alice",
 def mock_q(monkeypatch):
     q = MagicMock()
     q.scroll.return_value = ([], None)
-    q.search.return_value = []
+    q.query_points.return_value.points = []
     q.retrieve.return_value = []
     q.get_collections.return_value.collections = []
     monkeypatch.setattr(main, "qdrant", lambda: q)

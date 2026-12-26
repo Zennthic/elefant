@@ -71,7 +71,7 @@ def test_a_failed_lookup_hides_space_scoped_pages(monkeypatch, multi_tenant):
 
 def test_search_returns_a_granted_page_to_a_non_admin(monkeypatch, multi_tenant):
     q = MagicMock()
-    q.search.return_value = [SimpleNamespace(score=0.9, payload=_hit("acme/AI/page.md"))]
+    q.query_points.return_value.points = [SimpleNamespace(score=0.9, payload=_hit("acme/AI/page.md"))]
     monkeypatch.setattr(main, "qdrant", lambda: q)
     monkeypatch.setattr(main, "get_embedding", lambda _q: [0.0])
     monkeypatch.setattr(main, "_resolve_allowed_spaces",
