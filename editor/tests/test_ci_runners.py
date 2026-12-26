@@ -416,7 +416,7 @@ def test_no_internal_address_is_written_into_the_workflow(build_deploy):
 
 FORK_GUARD = "github.repository == 'zennthic/elefant'"
 FORK_INERT = {
-    "build-deploy.yml": {"build", "build-amd64", "pin-release", "deploy", "smoke"},
+    "build-deploy.yml": {"build", "build-amd64", "pin-release", "search-check", "deploy", "smoke"},
     "release.yml": {"release"},
 }
 
@@ -584,6 +584,37 @@ def test_ci_smoke_does_not_require_a_session_for_now(build_deploy):
     assert "SMOKE_REQUIRE_AUTH" not in step["run"]
     assert "-e SMOKE_SESSION_COOKIE" in step["run"], \
         "SMOKE_SESSION_COOKIE never reaches the smoke container"
+
+
+# ── the published images have to be able to search ─────────────────────────
+# Release b5daeec could not search at all and every job was green (#89): the
+# unit suites mock Qdrant, and the Stage's search check skips with no token.
+
+def test_a_release_that_cannot_search_never_reaches_the_stage(build_deploy):
+    jobs = build_deploy["jobs"]
+    assert "pin-release" in jobs["search-check"]["needs"], \
+        "the check has to run on the tags a deploy will pull"
+    assert "search-check" in jobs["deploy"]["needs"]
+    assert "needs['search-check'].result == 'success'" in jobs["deploy"]["if"], (
+        "`!cancelled()` lets a deploy run past a failed dependency, so the "
+        "result has to be asked for by name")
+    notify = jobs["notify"]
+    assert "search-check" in notify["needs"]
+    assert '"$SEARCH" == "failure"' in notify["steps"][-1]["run"]
+
+
+def test_the_search_check_runs_published_images_and_cleans_up(build_deploy):
+    job = build_deploy["jobs"]["search-check"]
+    runs = [s.get("run", "") for s in job["steps"]]
+    assert any("test-published-search.sh" in r for r in runs)
+    assert "SEARCH_TEST_PULL" not in str(job), "this must pull, never use a local build"
+    assert "secrets.GITHUB_TOKEN" in str(job) and str(job).count("secrets.") == 1, (
+        "a second secret is a way for this check to be skipped or to leak")
+    last = job["steps"][-1]
+    assert last.get("if") == "always()" and "down -v" in last["run"]
+    script = (SCRIPTS / "test-published-search.sh").read_text()
+    assert "--no-build" in script and 'PULL="${SEARCH_TEST_PULL:-always}"' in script
+    assert "trap teardown EXIT" in script
 
 
 # ── change detection on a fresh history ─────────────────────────────────────

@@ -668,6 +668,58 @@ jobs:
               echo "   (single-platform manifest, no platform list)"
           done
 
+  # ── Search, on the images this run published ─────────────────────────────
+  # A release whose search is broken answers every health check, and it passed
+  # this whole pipeline once (#89). So the images are started here as a
+  # throwaway stack and searched before they reach the Stage. The Stage's own
+  # search check (`Verify`, below) needs a token and is skipped without one;
+  # this makes its own account, so it can never be skipped for want of a secret.
+  search-check:
+    name: Search check (published images)
+    needs: [changes, pin-release]
+    # The same transitive-skip override as `deploy`; see the note there.
+    if: |
+      !cancelled() &&
+      github.repository == 'zennthic/elefant' &&
+      needs['pin-release'].result == 'success'
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SEARCH_TEST_PROJECT: elefant-searchtest-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same keychain-free auth as `build`; see the long comment there.
+      - name: Docker login to ghcr.io (file store, no macOS keychain)
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-cfg-search"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          mkdir -p "$DOCKER_CONFIG"
+          cp -R "$HOME/.docker/." "$DOCKER_CONFIG/" 2>/dev/null || true
+          python3 -c "import base64,json,os;p=os.path.join(os.environ['DOCKER_CONFIG'],'config.json');d=json.load(open(p)) if os.path.exists(p) else {};[d.pop(k,None) for k in ('credsStore','credStore','credHelpers')];a=base64.b64encode((os.environ['GHCR_USER']+':'+os.environ['GHCR_TOKEN']).encode()).decode();d.setdefault('auths',{})['ghcr.io']={'auth':a};json.dump(d,open(p,'w'));print('file-store auths now:',list(d['auths'].keys()))"
+
+      - name: Export Docker host (OrbStack socket)
+        run: echo "DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')" >> $GITHUB_ENV
+
+      - name: Search a stack running this release
+        run: |
+          SHA7="$(echo "${{ github.sha }}" | cut -c1-7)"
+          bash .github/scripts/test-published-search.sh "main-${SHA7}"
+
+      # The script tears down after a pass and a failure. A cancel kills it
+      # before its trap runs, on a machine that is never wiped.
+      - name: Remove the stack if the job was cancelled
+        if: always()
+        run: |
+          docker rm -f "$SEARCH_TEST_PROJECT-client" >/dev/null 2>&1 || true
+          docker compose -p "$SEARCH_TEST_PROJECT" down -v --remove-orphans --timeout 20 >/dev/null 2>&1 || true
+
   # ── Deploy (only on push to main when a service actually changed) ──
   # Skips when only tests/, scripts/, docs/, or workflows/ changed so a
   # docs-only or test-only commit doesn't churn the running stack.
@@ -676,7 +728,7 @@ jobs:
   # the smoke job below would needlessly run against a warm stack.
   deploy:
     name: Deploy
-    needs: [build, changes, pin-release]
+    needs: [build, changes, pin-release, search-check]
     # `!cancelled()` for the same reason pin-release needs it, one hop further
     # on. A SKIPPED job propagates down the needs graph TRANSITIVELY: while the
     # repo is private `build-amd64` is skipped on every run, and although
@@ -701,7 +753,8 @@ jobs:
       needs.changes.outputs.services != '[]' &&
       needs.changes.outputs.services != '' &&
       needs.build.result == 'success' &&
-      needs['pin-release'].result == 'success'
+      needs['pin-release'].result == 'success' &&
+      needs['search-check'].result == 'success'
     runs-on: [self-hosted, linux, docker-swarm]
     permissions:
       contents: read
@@ -860,7 +913,7 @@ jobs:
   # ── Report outcome ────────────────────────────────────────────────────────
   notify:
     name: Notify
-    needs: [test, test-ui, build, build-amd64, pin-release, deploy, smoke]
+    needs: [test, test-ui, build, build-amd64, pin-release, search-check, deploy, smoke]
     # Pure shell over the other jobs' results — no checkout, no interpreter.
     runs-on: [self-hosted, macOS]
     if: always()
@@ -879,12 +932,13 @@ jobs:
           # Skipped while the repo is private, which is not a failure.
           AMD64="${{ needs['build-amd64'].result }}"
           PIN="${{ needs['pin-release'].result }}"
+          SEARCH="${{ needs['search-check'].result }}"
           DEPLOY="${{ needs.deploy.result }}"
           SMOKE="${{ needs.smoke.result }}"
-          echo "Test: $TEST  Test(memory-ui): $TEST_UI  Build: $BUILD  Build(amd64): $AMD64  Pin: $PIN  Deploy: $DEPLOY  Smoke: $SMOKE"
+          echo "Test: $TEST  Test(memory-ui): $TEST_UI  Build: $BUILD  Build(amd64): $AMD64  Pin: $PIN  Search: $SEARCH  Deploy: $DEPLOY  Smoke: $SMOKE"
           if [[ "$TEST" == "failure" || "$TEST_UI" == "failure" || \
                 "$BUILD" == "failure" || "$AMD64" == "failure" || \
-                "$PIN" == "failure" || \
+                "$PIN" == "failure" || "$SEARCH" == "failure" || \
                 "$DEPLOY" == "failure" || "$DEPLOY" == "cancelled" || \
                 "$SMOKE" == "failure" ]]; then
             echo "Pipeline failed." && exit 1
@@ -903,5 +957,5 @@ jobs:
             echo "needs graph propagates transitively — check the if: guards."
             exit 1
           else
-            echo "Pipeline completed: test=$TEST test-ui=$TEST_UI build=$BUILD amd64=$AMD64 pin=$PIN deploy=$DEPLOY smoke=$SMOKE"
+            echo "Pipeline completed: test=$TEST test-ui=$TEST_UI build=$BUILD amd64=$AMD64 pin=$PIN search=$SEARCH deploy=$DEPLOY smoke=$SMOKE"
           fi

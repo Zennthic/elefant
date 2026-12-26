@@ -27,7 +27,7 @@ def client(monkeypatch):
     mock_q = MagicMock()
     # The scroll/search calls return (points_list, next_offset) tuples.
     mock_q.scroll.return_value = ([], None)
-    mock_q.search.return_value = []
+    mock_q.query_points.return_value.points = []
     mock_q.retrieve.return_value = []
     mock_q.get_collections.return_value.collections = []
     monkeypatch.setattr(main, "qdrant", lambda: mock_q)

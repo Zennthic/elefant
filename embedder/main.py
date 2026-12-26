@@ -2777,6 +2777,30 @@ app.add_middleware(CORSMiddleware, allow_origins=[],
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
 
 
+def _wait_for_editor(timeout: float = 120.0) -> bool:
+    """Wait until the editor answers, so its embedding config can be read.
+
+    The readiness marker checked in startup() lives on a volume and outlives a
+    restart. After an update that recreates both containers it is there at
+    once, while the editor is still starting. Without this wait the embedder
+    fell back to the EMBEDDING_PROVIDER env default (`local`) and kept it until
+    the next reindex: every search failed on the slim image, and the full image
+    embedded with a different model than the index holds.
+    """
+    import urllib.request
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with urllib.request.urlopen(f"{EDITOR_URL}/health", timeout=5):
+                return True
+        except Exception as exc:
+            if time.monotonic() >= deadline:
+                log.warning("Editor did not answer within %.0fs (%s); using the embedding "
+                            "settings from the environment", timeout, exc)
+                return False
+        time.sleep(1)
+
+
 @app.on_event("startup")
 def startup() -> None:
     # Wait for editor backend readiness marker
@@ -2796,6 +2820,7 @@ def startup() -> None:
     wait_for_qdrant()
 
     # Load initial embedding backend from config (best-effort; reindex will also reload)
+    _wait_for_editor()
     initial_cfg = _load_embedding_config()
     try:
         _activate_backend(initial_cfg)
@@ -2939,13 +2964,13 @@ def search(
             )
 
     fetch = max(limit * 4, 50) if ctx and not _is_admin(ctx) else limit
-    hits = qdrant().search(
+    hits = qdrant().query_points(
         collection_name=_wiki_coll(tenant_slug),
-        query_vector=vec,
+        query=vec,
         query_filter=query_filter,
         limit=fetch,
         with_payload=True,
-    )
+    ).points
 
     allowed_sources = None
     if ctx and not _is_admin(ctx):
@@ -3010,22 +3035,22 @@ def search_unified(
     per_source = max(limit, 10)
 
     def _wiki_hits():
-        return qdrant().search(
+        return qdrant().query_points(
             collection_name=wiki_collection,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=per_source,
             with_payload=True,
-        )
+        ).points
 
     def _memory_hits():
-        return qdrant().search(
+        return qdrant().query_points(
             collection_name=memory_collection,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=per_source,
             with_payload=True,
-        )
+        ).points
 
     mem_ok, mem_stored_dim = _memory_coll_dim_ok(memory_collection)
     if not mem_ok:
@@ -4343,13 +4368,13 @@ def search_memories(
     # "tag starts with owner: AND that tag's suffix is in this set"
     fetch_limit = max(limit * 4, 50)
     try:
-        hits = qdrant().search(
+        hits = qdrant().query_points(
             collection_name=coll,
-            query_vector=vec,
+            query=vec,
             query_filter=query_filter,
             limit=fetch_limit,
             with_payload=True,
-        )
+        ).points
     except Exception as exc:
         log.warning("Memory search failed on %r: %s", coll, _qdrant_error_detail(exc))
         return {"query": q, "results": []}
