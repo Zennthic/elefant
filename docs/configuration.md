@@ -124,6 +124,10 @@ they work with no internet access. You do not need `HF_TOKEN`: the model is
 public. A new Elefant release that changes the pinned commit re-embeds the
 wiki once on its first start, as any model change does.
 
+A `custom` provider's server decides how long a text may be. Elefant sends at
+most 8192 characters. When the server refuses a text as too long, as llama.cpp
+does, the embedder cuts it to what the server takes and sends it again.
+
 ## memory-api
 
 | Variable | Set it with | Default | Required | Change needs | What it does |

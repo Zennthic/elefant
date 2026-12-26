@@ -61,6 +61,7 @@ from qdrant_client.models import (
     MatchAny,
     MatchValue,
     PointStruct,
+    PointVectors,
     VectorParams,
 )
 from watchdog.events import FileSystemEventHandler
@@ -597,15 +598,80 @@ _reembed_state: dict = {
 _reembed_lock = threading.Lock()
 
 
+# Consecutive failures after which an in-place re-embed gives up on a
+# collection: by then the backend is down, not one memory odd.
+_REEMBED_MAX_CONSECUTIVE_FAILURES = 5
+
+
+def _reembed_in_place(coll_name: str) -> List[str]:
+    """Give every memory in a collection of the RIGHT vector size a vector
+    from the current model. Returns the errors, empty when all of it is done.
+
+    Nothing is deleted: each point's vector is replaced once its new one is in
+    hand, so a backend that dies half-way costs no memory, and a second run
+    puts right whatever the first one left. Only the vector is written, never
+    the payload, so an edit made meanwhile is not undone."""
+    model_tag = _embed_model_tag()
+    errors: List[str] = []
+    in_a_row = 0
+    offset = None
+    with _reembed_lock:
+        _reembed_state["total"] += int(
+            qdrant().count(collection_name=coll_name, exact=True).count)
+    while True:
+        batch, offset = qdrant().scroll(
+            collection_name=coll_name, limit=64, offset=offset,
+            with_payload=True, with_vectors=False,
+        )
+        for pt in batch:
+            content = (pt.payload or {}).get("content") or ""
+            try:
+                vec = get_embedding(content)
+                # An edit or a delete that landed while this one was embedding
+                # has already left the point as it should be.
+                now = qdrant().retrieve(
+                    collection_name=coll_name, ids=[pt.id],
+                    with_payload=["content"], with_vectors=False,
+                )
+                if now and ((now[0].payload or {}).get("content") or "") == content:
+                    qdrant().update_vectors(
+                        collection_name=coll_name,
+                        points=[PointVectors(id=pt.id, vector=vec)],
+                    )
+                in_a_row = 0
+                with _reembed_lock:
+                    _reembed_state["processed"] += 1
+            except Exception as exc:
+                in_a_row += 1
+                mem_id = (pt.payload or {}).get("id") or pt.id
+                log.warning("reembed_memories: failed to re-embed %s/%s: %s", coll_name, mem_id, exc)
+                if len(errors) < 5:
+                    errors.append(f"{coll_name}/{mem_id}: {exc}")
+                if in_a_row >= _REEMBED_MAX_CONSECUTIVE_FAILURES:
+                    errors.append(f"{coll_name}: stopped after {in_a_row} failures in a row; "
+                                  "no memory was lost, run it again when the embedding backend is back")
+                    return errors
+        if _embed_model_tag() != model_tag:
+            errors.append(f"{coll_name}: the embedding model changed during the run; run it again")
+            return errors
+        if offset is None:
+            return errors
+
+
 def reembed_memories() -> None:
     """
-    Re-embed all memories across every collection that has a vector-size
-    mismatch with the current embedding model.
+    Re-embed all memories across every collection whose vectors did not come
+    from the current embedding model.
 
-    For each mismatched collection:
+    A collection of another vector size:
       1. Scroll all points (payload only — content is in the payload).
       2. Delete and recreate the collection at the current vector size.
       3. Re-embed each memory's content and upsert back.
+
+    A collection of the right size whose sidecar entry names another model, or
+    no known one, is re-embedded in place (see _reembed_in_place). Two models
+    can share a vector size, and Qdrant then compares their vectors without an
+    error, so search returns wrong results in silence.
 
     Data is preserved because it lives in the payload, not the vector.
     """
@@ -624,7 +690,8 @@ def reembed_memories() -> None:
         return
 
     # Determine which actually need re-embedding
-    mismatch_colls = []
+    mismatch_colls = []   # wrong vector size: recreate
+    stale_colls = []      # right size, other or unknown model: in place
     for coll in target_colls:
         try:
             info = qdrant().get_collection(coll)
@@ -633,9 +700,11 @@ def reembed_memories() -> None:
             continue
         if stored != cur_dim:
             mismatch_colls.append((coll, stored))
+        elif _sidecar_backend_unknown(coll) or _sidecar_backend_differs(coll):
+            stale_colls.append(coll)
 
-    if not mismatch_colls:
-        log.info("reembed_memories: all collections already at dim %d — nothing to do", cur_dim)
+    if not mismatch_colls and not stale_colls:
+        log.info("reembed_memories: all collections already on the current model (dim %d) — nothing to do", cur_dim)
         with _reembed_lock:
             _reembed_state.update({
                 "state": "done",
@@ -646,10 +715,8 @@ def reembed_memories() -> None:
         return
 
     log.info(
-        "reembed_memories: will migrate %d collection(s) from dim %s → %d",
-        len(mismatch_colls),
-        "/".join(str(s) for _, s in mismatch_colls),
-        cur_dim,
+        "reembed_memories: will recreate %d collection(s) at dim %d and re-embed %d in place for %s",
+        len(mismatch_colls), cur_dim, len(stale_colls), _embed_model_tag(),
     )
 
     start_time = datetime.datetime.utcnow()
@@ -659,7 +726,7 @@ def reembed_memories() -> None:
             "started_at":  start_time.isoformat(),
             "finished_at": None,
             "duration_s":  None,
-            "collections": [c for c, _ in mismatch_colls],
+            "collections": [c for c, _ in mismatch_colls] + stale_colls,
             "current_coll": None,
             "total":       0,
             "processed":   0,
@@ -745,6 +812,25 @@ def reembed_memories() -> None:
         if coll_errors == 0:
             _record_collection_state(coll_name)
 
+    for coll_name in stale_colls:
+        with _reembed_lock:
+            _reembed_state["current_coll"] = coll_name
+            before = _reembed_state["processed"]
+        try:
+            coll_errs = _reembed_in_place(coll_name)
+        except Exception as exc:
+            coll_errs = [f"{coll_name}: re-embed failed — {exc}"]
+            log.error("reembed_memories: %s", coll_errs[0])
+        with _reembed_lock:
+            done = _reembed_state["processed"] - before
+        total_migrated += done
+        log.info("reembed_memories: %s — %d re-embedded in place, %d error(s)",
+                 coll_name, done, len(coll_errs))
+        if coll_errs:
+            errors.extend(coll_errs)   # the sidecar keeps the old model, so a rerun picks it up
+        else:
+            _record_collection_state(coll_name)
+
     end_time = datetime.datetime.utcnow()
     duration = (end_time - start_time).total_seconds()
     final_state = "error" if errors else "done"
@@ -760,7 +846,7 @@ def reembed_memories() -> None:
 
     log.info(
         "reembed_memories: complete in %.1fs — %d memories migrated across %d collection(s)",
-        duration, total_migrated, len(mismatch_colls),
+        duration, total_migrated, len(mismatch_colls) + len(stale_colls),
     )
 
 
@@ -833,6 +919,42 @@ def _apply_local_lock(cfg: dict) -> dict:
     return cfg
 
 
+# A server that refuses an over-long text says so in its own words: llama.cpp
+# ("exceeds the available context size", and with a 500 "too large to
+# process"), Ollama and vLLM ("context length"), TEI ("must have less than").
+_TOO_LONG_STATUSES = (400, 413, 422, 500)
+_TOO_LONG_RE = re.compile(
+    r"context (?:size|length|window)|exceed_context_size|too large to process"
+    r"|(?:input|prompt|text)\S* (?:is|are) too long|must have less than \d+ tokens",
+    re.IGNORECASE,
+)
+_EMBED_MAX_CUTS = 12
+
+
+def _shorter_input(text: str, resp) -> Optional[str]:
+    """What to send instead when the server refused `text` for its length, or
+    None when it refused for another reason.
+
+    LM Studio and Ollama cut a long text at the model's limit themselves, but
+    llama.cpp refuses it, and a page with one long section then could not be
+    saved to the index at all. The embedder has no tokenizer for an external
+    model, so it goes by the server's own numbers when the reply has them."""
+    if len(text) < 2 or resp.status_code not in _TOO_LONG_STATUSES:
+        return None
+    if not _TOO_LONG_RE.search(resp.text or ""):
+        return None
+    keep = 0.75
+    try:
+        err = resp.json()["error"]
+        used, limit = int(err["n_prompt_tokens"]), int(err["n_ctx"])
+        if 0 < limit < used:
+            # A little under, because tokens are not spread evenly.
+            keep = limit / used * 0.98
+    except (ValueError, KeyError, TypeError):
+        pass
+    return text[:max(1, int(len(text) * keep))]
+
+
 def _build_backend(cfg: dict):
     """
     Construct (embed_fn, vector_size) from a config dict.
@@ -883,13 +1005,20 @@ def _build_backend(cfg: dict):
             headers["Authorization"] = f"Bearer {key}"
 
         def _raw_embed(text: str) -> List[float]:
-            payload = {"model": model, "input": [text[:8192]], "encoding_format": "float"}
-            resp = _httpx.post(
-                f"{base_url}/embeddings",
-                json=payload,
-                headers=headers,
-                timeout=30,
-            )
+            text = text[:8192]
+            for cuts in range(_EMBED_MAX_CUTS + 1):
+                resp = _httpx.post(
+                    f"{base_url}/embeddings",
+                    json={"model": model, "input": [text], "encoding_format": "float"},
+                    headers=headers,
+                    timeout=30,
+                )
+                shorter = _shorter_input(text, resp) if cuts < _EMBED_MAX_CUTS else None
+                if shorter is None:
+                    break
+                log.info("Embedding server refused %d characters as too long; retrying with %d",
+                         len(text), len(shorter))
+                text = shorter
             resp.raise_for_status()
             data = resp.json()
             embedding = data["data"][0]["embedding"]
@@ -1486,6 +1615,12 @@ def _legacy_embed_model_tag() -> Optional[str]:
 def _page_content_sha(file_path: Path) -> str:
     """sha256 of the page file, the same value index_file stamps."""
     return hashlib.sha256(file_path.read_bytes()).hexdigest()
+
+
+def _sidecar_backend_unknown(coll: str) -> bool:
+    """True when the sidecar cannot say which model made `coll`'s vectors."""
+    entry = (_load_embedding_state().get("collections") or {}).get(coll) or {}
+    return "unknown" in (entry.get("provider") or "unknown", entry.get("model") or "unknown")
 
 
 def _sidecar_backend_differs(coll: str) -> bool:
@@ -3229,12 +3364,11 @@ def trigger_file_reindex(body: FileReindexBody, request: Request):
 
 @app.post("/api/admin/memories/reembed")
 def trigger_reembed_memories(request: Request):
-    """Re-embed all memories whose Qdrant collection has a vector-size mismatch.
+    """Re-embed all memories whose vectors did not come from the current model.
 
-    Reads each memory's content from the existing payload, recreates the
-    collection at the current embedding dim, and re-inserts everything with
-    fresh vectors.  No data is lost — memories are fully recoverable from
-    their payload content.
+    Reads each memory's content from the existing payload. A collection of
+    another vector size is recreated and refilled; one of the same size but
+    another (or an unknown) model gets its vectors replaced in place.
     """
     ctx = _auth_ctx(request)
     if not _is_admin(ctx):
