@@ -416,7 +416,8 @@ def test_no_internal_address_is_written_into_the_workflow(build_deploy):
 
 FORK_GUARD = "github.repository == 'zennthic/elefant'"
 FORK_INERT = {
-    "build-deploy.yml": {"build", "build-amd64", "pin-release", "search-check", "deploy", "smoke"},
+    "build-deploy.yml": {"build", "build-amd64", "pin-release", "search-check", "promote",
+                         "deploy", "smoke"},
     "release.yml": {"release"},
 }
 

@@ -54,9 +54,9 @@ echo "ELEFANT_TAG=vX.Y.Z" >> .env      # the tag from the Releases page
 ```
 
 `ELEFANT_TAG` is what every service's image reference resolves to. Left unset it
-is **`latest`, which is not a release** — it is the most recent build of `main`,
-so an unpinned install changes whenever we push. Pin it, and move the pin
-deliberately.
+is **`latest`, which is not a release**: it is the most recent build of `main`
+that passed the search check, so an unpinned install changes whenever we push.
+Pin it, and move the pin deliberately.
 
 Then:
 
