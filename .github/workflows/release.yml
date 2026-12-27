@@ -6,13 +6,17 @@ name: Release
 # the ones that were actually exercised, which is the opposite of what a
 # version number is for.
 #
-# So the release process is:
+# So the release process (RELEASING.md) is:
 #   1. commit "release: vX.Y.Z", bumping newTag in deploy/k8s/base/kustomization.yaml
-#   2. let build-deploy.yml run on main and go green
+#      and adding the notes, docs/releases/vX.Y.Z.md
+#   2. let build-deploy.yml run on main and go green; its pin-release job gives
+#      that commit a full set of main-<sha7> images even though it changed no
+#      service
 #   3. tag THAT commit vX.Y.Z and push the tag
 #
-# Step 1 is what the version check below enforces. Without it the repo could be
-# tagged v1.2.3 while the manifests a stranger applies still say v1.2.2.
+# The first two steps are what the checks below enforce, before anything is
+# published. Without the version check the repo could be tagged v1.2.3 while
+# the manifests a stranger applies still say v1.2.2.
 on:
   push:
     tags: ['v*']
@@ -55,6 +59,12 @@ jobs:
       - name: The tag and the manifests must agree
         run: bash .github/scripts/check-release-version.sh "${{ github.ref_name }}"
 
+      - name: The release has notes
+        run: |
+          set -euo pipefail
+          NOTES="$(bash .github/scripts/check-release-notes.sh "${{ github.ref_name }}")"
+          echo "RELEASE_NOTES=${NOTES}" >> "$GITHUB_ENV"
+
       # Same keychain-free auth as build-deploy.yml's build job — see the long
       # comment there. `docker/login-action` reaches for a locked keychain on
       # this headless runner.
@@ -73,6 +83,32 @@ jobs:
         run: echo "DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')" >> $GITHUB_ENV
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Before ANY tag is written. The retag below goes service by service, so
+      # a source missing halfway would leave the first few published at the
+      # version and the rest not: a half-published release that a stranger can
+      # half-install. Every source is checked first, and a missing one stops
+      # the release with nothing published.
+      - name: Every source image exists
+        run: |
+          set -euo pipefail
+          SRC_TAG="main-$(echo "${{ github.sha }}" | cut -c1-7)"
+          MISSING=""
+          for svc in editor embedder mcp memory-api memory-ui nginx diagram-renderer diagram-validator; do
+            ref="${IMAGE_BASE}/${svc}:${SRC_TAG}"
+            docker buildx imagetools inspect --raw "$ref" > /dev/null 2>&1 \
+              && echo "  found ${ref}" || MISSING="${MISSING} ${ref}"
+          done
+          SLIM="${IMAGE_BASE}/embedder:${SRC_TAG}-slim"
+          docker buildx imagetools inspect --raw "$SLIM" > /dev/null 2>&1 \
+            && echo "  found ${SLIM}" || MISSING="${MISSING} ${SLIM}"
+          if [ -n "$MISSING" ]; then
+            for ref in $MISSING; do echo "::error::missing source image ${ref}" >&2; done
+            echo "::error::Nothing was published. Run Build & Deploy on main" \
+                 "(workflow_dispatch) so this commit gets every ${SRC_TAG} image," \
+                 "wait for it to go green, then delete and re-push the tag." >&2
+            exit 1
+          fi
 
       - name: Retag this commit's images to the version
         run: |
@@ -144,7 +180,12 @@ jobs:
           python3 - <<'PY' > "$RUNNER_TEMP/release.json"
           import json, os
           v = os.environ["VERSION"]
-          body = f"""Container images for this release:
+          # The notes go first: what changed, what breaks, how to upgrade
+          # (checked to exist above). GitHub appends its generated list of
+          # merged pull requests after the body.
+          with open(os.environ["RELEASE_NOTES"], encoding="utf-8") as f:
+              notes = f.read().strip()
+          images = f"""Container images for this release:
 
           ```
           ghcr.io/zennthic/elefant/{{editor,embedder,mcp,memory-api,memory-ui,nginx,diagram-renderer,diagram-validator}}:{v}
@@ -158,8 +199,9 @@ jobs:
 
           Install instructions: the repository README, and `deploy/k8s/README.md` for Kubernetes."""
           # The heredoc is indented to sit inside the YAML block, so undo that.
-          body = "\n".join(line[10:] if line.startswith(" " * 10) else line
-                            for line in body.splitlines())
+          images = "\n".join(line[10:] if line.startswith(" " * 10) else line
+                              for line in images.splitlines())
+          body = notes + "\n\n---\n\n" + images
           print(json.dumps({
               "tag_name": v,
               "name": v,
