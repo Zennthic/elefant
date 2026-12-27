@@ -618,6 +618,35 @@ def test_the_search_check_runs_published_images_and_cleans_up(build_deploy):
     assert "trap teardown EXIT" in script
 
 
+def _search_client(monkeypatch, answers):
+    """The check's own client, with /mcp giving each of `answers` in turn and
+    then the last one for ever."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "published_search_client", SCRIPTS / "published_search_client.py")
+    client = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(client)
+    clock, queue = [0.0], list(answers)
+    monkeypatch.setattr(client.time, "time", lambda: clock[0])
+    monkeypatch.setattr(client.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(client, "http_call", lambda *_a, **_k: (
+        queue.pop(0) if len(queue) > 1 else queue[0], {}, "nginx says"))
+    return client
+
+
+def test_the_search_check_waits_for_mcp_to_listen(monkeypatch):
+    """After the containers are recreated, nginx and the editor answered a
+    second before the MCP server did. The check asked once, got 502, and failed
+    a release that could search. It holds `latest` back now, so that costs one."""
+    _search_client(monkeypatch, [502, 502, 200]).Mcp("token")
+
+
+def test_an_mcp_server_that_never_answers_still_fails_the_check(monkeypatch):
+    client = _search_client(monkeypatch, [502])
+    with pytest.raises(SystemExit, match="gave up after 60 s.*502 nginx says"):
+        client.Mcp("token")
+
+
 # ── change detection on a fresh history ─────────────────────────────────────
 
 def _detect_script(build_deploy):

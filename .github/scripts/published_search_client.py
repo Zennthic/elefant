@@ -130,16 +130,23 @@ class Mcp:
     def __init__(self, token):
         self.headers = {"Authorization": f"Bearer {token}",
                         "Accept": "application/json, text/event-stream"}
+        # nginx and the editor can answer a second before the MCP server
+        # listens, and until then nginx says 502.
+        wait_for("an agent can connect through /mcp", self.connect, 60)
+
+    def connect(self):
         status, h, body = http_call("POST", "/mcp", {
             "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
                 "protocolVersion": "2025-06-18", "capabilities": {},
                 "clientInfo": {"name": "elefant-ci", "version": "1"}}}, self.headers)
-        must(status == 200, "an agent can connect through /mcp", f"{status} {body}")
+        if status != 200:
+            raise ConnectionError(f"{status} {body}")
         if h.get("mcp-session-id"):
             self.headers["Mcp-Session-Id"] = h["mcp-session-id"]
         self.headers["MCP-Protocol-Version"] = "2025-06-18"
         http_call("POST", "/mcp", {"jsonrpc": "2.0", "method": "notifications/initialized"},
                   self.headers)
+        return True
 
     def call(self, tool, **arguments):
         status, _h, body = http_call("POST", "/mcp", {
