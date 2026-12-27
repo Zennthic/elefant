@@ -59,7 +59,8 @@ Kubernetes one.
 
 Pick your version from the [Releases](https://github.com/zennthic/elefant/releases)
 page and use it in place of `vX.Y.Z` below. The `latest` tag is not a release: it
-is the most recent build of `main`, so it moves under you.
+is the most recent build of `main` that passed the search check, so it moves
+under you.
 
 ### Docker Compose
 

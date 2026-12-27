@@ -15,6 +15,8 @@ are asserted here:
   * the deploy actually sets ELEFANT_TAG, rather than inheriting whatever is
     in the shell;
   * `pin-release` gates the deploy, so a half-pinned registry cannot ship;
+  * `latest` and `slim` move in `promote`, after the search check, so a build
+    that cannot search never reaches an install with no pinned tag;
   * the third-party images carry real versions.
 
 A hyphen in a job id is the specific trap this file also guards: `needs.pin-release`
@@ -22,7 +24,10 @@ is an ARITHMETIC expression in a workflow, so a reference written that way
 evaluates to a number and the condition it guards passes no matter what the
 job did.
 """
+import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -230,15 +235,6 @@ def test_a_missing_digest_fails_the_merge(build_deploy):
     assert "return 1" in run or "exit 1" in run
 
 
-def test_latest_only_moves_on_main(build_deploy):
-    """`latest` means the head of `main` and is what docker-compose.yml
-    defaults to. A workflow_dispatch from another ref must not move it, or a
-    branch build becomes what every unpinned deployment pulls."""
-    run = _run_text(build_deploy["jobs"]["pin-release"])
-    assert "refs/heads/main" in run, "nothing guards the moving tags"
-    assert "MOVING" in run
-
-
 def test_pin_release_survives_a_skipped_amd64_build(build_deploy):
     """While the repo is private the hosted job is skipped, and a skipped
     dependency skips the job that needs it — which would take `deploy` with it
@@ -278,6 +274,203 @@ def test_pin_release_uses_its_own_docker_config_dir(build_deploy):
 def test_pin_release_can_write_packages(build_deploy):
     perms = build_deploy["jobs"]["pin-release"].get("permissions", {})
     assert perms.get("packages") == "write", "retagging pushes a manifest"
+
+
+# ── moving `latest` and `slim` ─────────────────────────────────────────────
+# Release b5daeec could not search at all. The search check that would have
+# caught it ran after `pin-release`, which had already moved both tags, and an
+# install with no pinned tag pulls them by hand. So the tags move in a job of
+# their own, and only for a release that passed.
+
+def test_only_a_release_that_passed_the_search_check_is_promoted(build_deploy):
+    job = build_deploy["jobs"]["promote"]
+    assert {"pin-release", "search-check"} <= set(job["needs"])
+    guard = " ".join(job["if"].split())
+    assert "needs['search-check'].result == 'success'" in guard, (
+        "`!cancelled()` lets a job run past a failed dependency, so the result "
+        "has to be asked for by name")
+    assert "needs['pin-release'].result == 'success'" in guard
+    assert "||" not in guard, "no way round the check"
+
+
+def test_latest_only_moves_on_main(build_deploy):
+    """`latest` follows `main` and is what docker-compose.yml defaults to. A
+    workflow_dispatch from another ref must not move it, or a branch build
+    becomes what every unpinned deployment pulls."""
+    guard = build_deploy["jobs"]["promote"]["if"]
+    assert "github.ref == 'refs/heads/main'" in guard
+
+
+def test_nothing_else_moves_latest_or_slim():
+    """Any other step that writes these tags is a way round the search check."""
+    writes = re.compile(r"""--tag\s+"[^"]*:(latest|slim|\$\{?moving\}?)"|--tag\s+"\$moving"|value=(latest|slim)""")
+    found = []
+    for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
+        for name, job in yaml.safe_load(path.read_text())["jobs"].items():
+            for step in _steps(job):
+                tags = str(step.get("with", {}).get("tags", ""))
+                if writes.search(step.get("run", "")) or re.search(r"latest|slim", tags):
+                    found.append(f"{path.name}:{name}")
+    assert found == ["build-deploy.yml:promote"], found
+
+
+def test_notify_reports_a_release_that_was_not_promoted(build_deploy):
+    notify = build_deploy["jobs"]["notify"]
+    assert "promote" in notify["needs"]
+    run = _run_text(notify)
+    assert '"$PROMOTE" == "failure"' in run
+    assert '"$SEARCH" == "success" && "$PROMOTE" == "skipped"' in run
+
+
+# The two scripts, run as the workflow has them against a registry made of
+# files: one file per tag, holding the digest the tag names.
+FAKE_DOCKER = r"""#!/bin/bash
+# docker buildx imagetools inspect [--format F] REF | create --tag T SRC...
+set -eu
+file() { echo "$REGISTRY_DIR/$(echo "$1" | tr '/:' '__')"; }
+verb="$3"; shift 3
+if [ "$verb" = inspect ]; then
+  [ "$1" = "--format" ] && shift 2
+  if [ -n "${REGISTRY_DOWN:-}" ]; then echo "ERROR: $1: 503 Service Unavailable" >&2; exit 1; fi
+  [ -f "$(file "$1")" ] || { echo "ERROR: $1: not found" >&2; exit 1; }
+  cat "$(file "$1")"
+elif [ "$verb" = create ]; then
+  [ "$1" = "--tag" ]; tag="$2"; shift 2
+  out=""
+  for src in "$@"; do
+    case "$src" in
+      *@*) out="$out${src#*@}" ;;
+      *) out="$out$(cat "$(file "$src")")" ;;
+    esac
+  done
+  echo "$out" > "$(file "$tag")"
+else
+  echo "fake docker: $verb" >&2; exit 2
+fi
+"""
+BASE = "registry.test/elefant"
+
+
+class Pipeline:
+    """Pushes to main, with each job's own script and its own condition."""
+
+    def __init__(self, workflow, tmp_path):
+        self.jobs, self.tmp = workflow["jobs"], tmp_path
+        self.registry = tmp_path / "registry"
+        self.registry.mkdir()
+        (tmp_path / "bin").mkdir()
+        fake = tmp_path / "bin" / "docker"
+        fake.write_text(FAKE_DOCKER)
+        fake.chmod(0o755)
+
+    def tag(self, name):
+        path = self.registry / f"{BASE}/{name}".replace("/", "_").replace(":", "_")
+        return path.read_text().strip() if path.exists() else None
+
+    def moving(self):
+        return {**{f"{s}:latest": self.tag(f"{s}:latest") for s in SERVICES},
+                "embedder:slim": self.tag("embedder:slim")}
+
+    def run(self, job, step, sha, ref="refs/heads/main", built=(), **env):
+        script = next(s["run"] for s in self.jobs[job]["steps"] if s.get("name") == step)
+        script = script.replace("${{ github.sha }}", sha).replace("${{ github.ref }}", ref)
+        assert "${{" not in script, "an expression this test does not fill in"
+        temp = self.tmp / f"{job}-{sha}"
+        (temp / "digests").mkdir(parents=True, exist_ok=True)
+        for svc in built:
+            (temp / "digests" / f"img-{svc}-arm64.txt").write_text(f"{svc}@{sha}")
+        if "embedder" in built:
+            (temp / "digests" / "imgslim-embedder-arm64.txt").write_text(f"slim@{sha}")
+        return subprocess.run(
+            ["bash", "-c", script], capture_output=True, text=True,
+            env={"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}",
+                 "REGISTRY_DIR": str(self.registry), "IMAGE_BASE": BASE,
+                 "RUNNER_TEMP": str(temp), "BUILT": json.dumps(list(built)),
+                 "GITHUB_STEP_SUMMARY": str(temp / "summary"), **env})
+
+    def pin(self, sha, built, **kw):
+        return self.run("pin-release", "Assemble and pin every service", sha, built=built, **kw)
+
+    def promote(self, sha, **kw):
+        return self.run("promote", "Move latest and slim to this release", sha, **kw)
+
+    def push(self, sha, built, search_passes=True):
+        done = self.pin(sha, built)
+        assert done.returncode == 0, done.stderr
+        if search_passes:
+            done = self.promote(sha)
+            assert done.returncode == 0, done.stderr
+
+
+A, B, C = "a" * 40, "b" * 40, "c" * 40
+
+
+@pytest.fixture
+def pipeline(build_deploy, tmp_path):
+    p = Pipeline(build_deploy, tmp_path)
+    p.push(A, SERVICES)
+    return p
+
+
+def test_a_release_that_passes_takes_every_moving_tag(pipeline):
+    assert pipeline.moving() == {
+        **{f"{s}:latest": f"{s}@{A}" for s in SERVICES}, "embedder:slim": f"slim@{A}"}
+
+
+def test_a_release_that_fails_the_check_leaves_latest_and_slim_alone(pipeline):
+    before = pipeline.moving()
+    pipeline.push(B, SERVICES, search_passes=False)
+    assert pipeline.tag("editor:main-bbbbbbb") == f"editor@{B}", "the check needs its tags"
+    assert pipeline.moving() == before
+
+
+def test_a_held_back_change_is_in_the_next_release(pipeline):
+    """B breaks the embedder and is held back. C touches only the editor. Pinned
+    from `latest`, C would carry A's embedder: it would pass, take `latest`, and
+    B's change would be gone from it with nothing to say so."""
+    pipeline.push(B, ["embedder"], search_passes=False)
+    pipeline.push(C, ["editor"], search_passes=False)
+    assert pipeline.tag("embedder:main-ccccccc") == f"embedder@{B}"
+    assert pipeline.tag("embedder:main-ccccccc-slim") == f"slim@{B}"
+    assert pipeline.tag("mcp:main-ccccccc") == f"mcp@{A}"
+
+
+def test_the_next_release_that_passes_moves_what_was_held_back(pipeline):
+    pipeline.push(B, ["embedder"], search_passes=False)
+    pipeline.push(C, ["editor"])
+    assert pipeline.moving() == {
+        **{f"{s}:latest": f"{s}@{A}" for s in SERVICES},
+        "editor:latest": f"editor@{C}",
+        "embedder:latest": f"embedder@{B}",
+        "embedder:slim": f"slim@{B}"}
+
+
+def test_rerunning_an_old_check_does_not_move_the_tags_back(pipeline):
+    pipeline.push(B, ["embedder"], search_passes=False)
+    pipeline.push(C, ["embedder"])
+    after = pipeline.moving()
+    done = pipeline.promote(B)
+    assert done.returncode == 0 and "no longer the newest release" in done.stdout
+    assert pipeline.moving() == after
+
+
+def test_the_first_run_pins_from_latest_and_an_outage_does_not(pipeline):
+    """No `candidate` exists until this job has run once. A registry that does
+    not answer is a different thing, and must not pin an older image."""
+    for f in pipeline.registry.glob("*candidate*"):
+        f.unlink()
+    pipeline.push(B, ["editor"])
+    assert pipeline.tag("mcp:main-bbbbbbb") == f"mcp@{A}"
+    done = pipeline.pin(C, ["editor"], REGISTRY_DOWN="1")
+    assert done.returncode != 0 and "cannot read" in done.stderr
+    assert pipeline.tag("mcp:main-ccccccc") is None
+
+
+def test_a_dispatch_from_a_branch_does_not_become_the_candidate(pipeline):
+    done = pipeline.pin(B, SERVICES, ref="refs/heads/try-something")
+    assert done.returncode == 0, done.stderr
+    assert pipeline.tag("editor:main-bbbbbbb") == f"editor@{B}"
+    assert pipeline.tag("editor:candidate") == f"editor@{A}"
 
 
 # ── the deploy ─────────────────────────────────────────────────────────────

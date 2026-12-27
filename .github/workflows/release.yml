@@ -148,8 +148,9 @@ jobs:
             --tag "${EMB}:${VERSION}-slim" "${EMB}:${SRC_TAG}-slim"
           echo "  embedder (slim): ${VERSION}-slim"
 
-          # `latest` is deliberately untouched: it means the head of main, and
-          # a release is usually behind it by the time it is cut.
+          # `latest` is deliberately untouched: it follows main, moved only by
+          # build-deploy.yml's `promote`, and a release is usually behind it by
+          # the time it is cut.
 
       - name: What the released tags resolve to
         run: |
