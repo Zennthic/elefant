@@ -539,8 +539,10 @@ jobs:
     # deploy/k8s/base, notes under docs/releases/) changes none, so `build` is
     # skipped; before this, so was this job, `main-<sha7>` was never created,
     # and release.yml had nothing to retag. With nothing built, every service
-    # is pinned from `latest`, which is the image its last change built. A
-    # release still retags; it never rebuilds.
+    # is pinned from `candidate`, its most recent build. A release still
+    # retags; it never rebuilds. `search-check` then runs on that exact set,
+    # so a release commit whose images cannot search goes red before anybody
+    # tags it.
     #
     # So `build` must have succeeded, or have been skipped because nothing
     # changed. The tests must have passed either way: they ran, and a commit
@@ -585,7 +587,7 @@ jobs:
 
       - name: Collect the per-architecture digests
         # Nothing was built when no service changed, so there are no digests
-        # to collect, and every service is pinned from `latest` below.
+        # to collect, and every service is pinned from `candidate` below.
         if: needs.changes.outputs.services != '[]'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

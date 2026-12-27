@@ -15,7 +15,8 @@ What is asserted here:
     failed, a build failed, or the repo is a fork. The condition is EVALUATED,
     not grepped: a condition that reads right and evaluates wrong is the trap
     test_ci_release_pinning.py's docstring describes;
-  * with nothing built it pins from `latest` and does not look for digests;
+  * with nothing built it pins every service from its newest build and does
+    not look for digests;
   * release.yml checks every source image, and the notes, before it writes
     any tag, and the notes reach the GitHub Release.
 """
@@ -157,14 +158,17 @@ def test_pin_release_stays_inert_in_a_fork(build_deploy):
                      results=_results(build="skipped", **{"build-amd64": "skipped"})) is False
 
 
-def test_with_nothing_built_it_pins_from_latest_and_looks_for_no_digests(build_deploy):
+def test_with_nothing_built_it_pins_from_candidate_and_looks_for_no_digests(build_deploy):
     steps = build_deploy["jobs"]["pin-release"]["steps"]
     download = next(s for s in steps if "download-artifact" in s.get("uses", ""))
     assert "services != '[]'" in download.get("if", ""), (
         "with nothing built there are no digest artifacts to download")
     run = "\n".join(s.get("run", "") for s in steps)
-    assert 'imagetools create --tag "${IMG}:${TAG}" "${IMG}:latest"' in run
-    assert 'imagetools create --tag "${EMB}:${TAG}-slim" "${EMB}:slim"' in run
+    # Each unbuilt service is pinned from its newest build (`candidate`, with
+    # `latest` for a registry that has none yet); with nothing built, that is
+    # every service and the slim embedder.
+    assert 'pin "$IMG" "$TAG" candidate latest' in run
+    assert 'pin "$EMB" "${TAG}-slim" candidate-slim slim' in run
 
 
 def test_a_release_commit_still_does_not_deploy(build_deploy):

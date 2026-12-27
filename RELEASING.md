@@ -18,7 +18,7 @@ enough to promise compatibility within a major version.
 
 Every release publishes each image at `vX.Y.Z` and moves `vX.Y` to it, so
 `ELEFANT_TAG=v0.1` follows the newest patch of `0.1`. `latest` is not a
-release: it is the newest build of `main`.
+release: it is the newest build of `main` that passed the search check.
 
 ## When to release
 
