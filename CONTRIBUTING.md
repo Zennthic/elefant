@@ -7,7 +7,8 @@ Thanks for your interest in improving Elefant.
 Elefant runs as a set of containers orchestrated by Docker Compose. Start from
 the README's [Docker Compose quick start](README.md#docker-compose): it writes
 `.env` with the secrets the stack needs. For development, leave `ELEFANT_TAG`
-unset (it defaults to `latest`, the most recent build of `main`):
+unset (it defaults to `latest`, the most recent build of `main` that passed the
+search check):
 
 ```bash
 cp .env.example .env
