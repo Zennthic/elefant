@@ -107,6 +107,10 @@ on them; on a pull request they run as checks (see below).
   commit so CI rebuilds every affected service together.
 - Add or update tests for the behaviour you change — especially around
   authentication, tenant isolation, and the MCP surface.
+- If your change breaks existing behaviour or needs an upgrade step (a
+  database migration, a new required `.env` key), say so in the PR. It goes
+  into the next release's notes; [RELEASING.md](RELEASING.md) describes how
+  releases are cut.
 - Make sure `./scripts/run-tests.sh` and the lint pass are green locally, and
   `npm test` in `memory-ui` if you touched the web editor. If you changed
   anything under `memory-ui/src/`, also run `npm run build:editor` and commit
