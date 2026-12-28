@@ -46,6 +46,18 @@ If the vector size changes between restarts, check why the embedding config is d
 
 ---
 
+## Memory Search Results Are Poor After Changing the Embedding Model
+
+**Symptom:** You saved another embedding model. The wiki was reindexed, but memory search finds the wrong memories, or finds them in an odd order.
+
+**Root Cause:** The memories still have vectors from the old model. If both models have the same vector size (768 is common), Qdrant compares them without an error.
+
+**Solution:** Open Admin → Embedder Status. The "Memory vectors are stale" banner names both models. Click **Re-vectorize Memories**. When the vector size is the same, vectors are replaced one by one: no memory is deleted, and if the embedding server stops half-way you can click it again.
+
+**Give each model its own name.** Elefant tells models apart by provider, name and vector size. If you point the same name at a server that runs another file or another quantization of the model, Elefant cannot see the change and re-embeds nothing.
+
+---
+
 ## Memory Backup & Restore
 
 **Location:** `/data/memories/backups/{tenant_slug}/`

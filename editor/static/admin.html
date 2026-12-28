@@ -1249,7 +1249,12 @@
       <!-- Vector dim mismatch warning (shown when memories need re-embedding) -->
       <div id="emb-dim-mismatch-banner" class="hidden" style="background:var(--warningbg);border:1px solid var(--warningline);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:14px">
         <strong style="color:var(--warning)">⚠ Memory vectors are stale</strong>
-        <p style="margin:6px 0 10px;font-size:13px;color:var(--text)">
+        <p id="emb-model-mismatch-text" class="hidden" style="margin:6px 0 10px;font-size:13px;color:var(--text)">
+          Some memories were embedded by <strong id="emb-model-stored">—</strong>, but the current model is
+          <strong id="emb-model-current">—</strong>. Memory search still answers, but its results are unreliable until
+          memories are re-vectorized. Nothing is deleted while that runs.
+        </p>
+        <p id="emb-dim-mismatch-text" style="margin:6px 0 10px;font-size:13px;color:var(--text)">
           The memories collection was embedded at <strong id="emb-dim-stored">—</strong> dims but the current
           model produces <strong id="emb-dim-current">—</strong> dims. Memory search is disabled until memories
           are re-vectorized. Wiki and git source content is unaffected.
@@ -2305,11 +2310,23 @@ async function checkDimMismatch() {
     if (!res.ok) return;
     const d = await res.json();
     const banner = document.getElementById('emb-dim-mismatch-banner');
-    const mismatch = d.collections.some(c => !c.ok);
-    if (mismatch) {
-      const bad = d.collections.find(c => !c.ok);
-      document.getElementById('emb-dim-stored').textContent  = bad?.stored_dim  ?? '?';
-      document.getElementById('emb-dim-current').textContent = bad?.current_dim ?? d.current_embedding_dim ?? '?';
+    // Two models can share a vector size, so the same size is not enough.
+    const badDim   = d.collections.find(c => !c.ok);
+    const badModel = d.collections.find(c => c.ok && !c.model_ok);
+    if (badDim || badModel) {
+      document.getElementById('emb-dim-mismatch-text').classList.toggle('hidden', !badDim);
+      document.getElementById('emb-model-mismatch-text').classList.toggle('hidden', !!badDim);
+      if (badDim) {
+        document.getElementById('emb-dim-stored').textContent  = badDim.stored_dim  ?? '?';
+        document.getElementById('emb-dim-current').textContent = badDim.current_dim ?? d.current_embedding_dim ?? '?';
+      } else {
+        document.getElementById('emb-model-stored').textContent =
+          badModel.stored_model === 'unknown' ? 'an unknown model' : badModel.stored_model;
+        document.getElementById('emb-model-current').textContent = d.current_embedding_model ?? '?';
+      }
+      const btn = document.getElementById('reembed-btn');
+      btn.disabled = false;
+      btn.textContent = '⚡ Re-vectorize Memories';
       banner.classList.remove('hidden');
     } else {
       banner.classList.add('hidden');
