@@ -492,6 +492,26 @@ def _mfa_pending_user(request: Request, session: Session) -> Optional[UserAccoun
     return session.query(UserAccount).filter_by(id=uid).first()
 
 
+def _check_mfa_code(request: Request, user: UserAccount,
+                    cred: Optional[MfaCredential], code: str) -> tuple[bool, int]:
+    """Check one 6-digit code under the attempt limit.
+
+    Returns (accepted, seconds to wait). When there is a wait, the code was
+    refused without being checked. Every page that takes a code goes through
+    here, so they all share one set of counters.
+    """
+    ip = _request_ip(request)
+    acct = f"u:{user.id}"
+    wait = login_throttle.throttle.retry_after("mfa", acct, ip)
+    if wait:
+        return False, wait
+    if not cred or not verify_totp(cred, code):
+        login_throttle.throttle.record_failure("mfa", acct, ip)
+        return False, 0
+    login_throttle.throttle.record_success("mfa", acct, ip)
+    return True, 0
+
+
 @router.get("/mfa", response_class=HTMLResponse)
 def mfa_page(request: Request, next: str = "/", session: Session = Depends(get_db_session)):
     """Prompt the user for a 6-digit TOTP code mid-login."""
@@ -526,17 +546,12 @@ async def mfa_submit(
             "<!-- ERROR -->":    msg,
         }), status_code=status)
 
-    # A 6-digit code falls to guessing without a limit; check before verifying.
-    ip = _request_ip(request)
-    acct = f"u:{user.id}"
-    wait = login_throttle.throttle.retry_after("mfa", acct, ip)
+    cred = session.query(MfaCredential).filter_by(user_id=user.id, is_enabled=True).first()
+    accepted, wait = _check_mfa_code(request, user, cred, code)
     if wait:
         return _throttled(_mfa_html, wait)
-    cred = session.query(MfaCredential).filter_by(user_id=user.id, is_enabled=True).first()
-    if not cred or not verify_totp(cred, code):
-        login_throttle.throttle.record_failure("mfa", acct, ip)
+    if not accepted:
         return _mfa_html("Invalid 6-digit code. Try again.", 401)
-    login_throttle.throttle.record_success("mfa", acct, ip)
 
     cred.last_used_at = datetime.utcnow()
     user.last_login_at = datetime.utcnow()
@@ -555,6 +570,20 @@ async def mfa_submit(
                     max_age=SESSION_TTL, **cookie_kwargs(request))
     resp.delete_cookie(MFA_PENDING_COOKIE)
     return resp
+
+
+def _enrolled_redirect(session: Session, user: UserAccount, full_session: bool,
+                       next: str) -> Optional[RedirectResponse]:
+    """Where /setup-mfa sends a user who already has a second factor, or None.
+
+    Setup is for a user without one. Mid-login they still owe a code at /mfa;
+    with a full session there is nothing to set up.
+    """
+    if session.query(MfaCredential).filter_by(user_id=user.id, is_enabled=True).first() is None:
+        return None
+    dest = _safe_next(next)
+    return RedirectResponse(dest if full_session else f"/mfa?next={_urlquote(dest, safe='')}",
+                            status_code=302)
 
 
 @router.get("/setup-mfa", response_class=HTMLResponse)
@@ -579,14 +608,15 @@ def setup_mfa_page(request: Request, next: str = "/",
     # codes — collapsing MFA to a single factor. An enrolled user mid-login must
     # enter a code at /mfa; a fully-authenticated one is sent home. Losing a
     # device is recovered through an admin MFA reset, not by re-viewing here.
-    already_enrolled = session.query(MfaCredential).filter_by(
-        user_id=user.id, is_enabled=True).first() is not None
-    if already_enrolled:
-        dest = _safe_next(next)
-        if full_session:
-            return RedirectResponse(dest, status_code=302)
-        return RedirectResponse(f"/mfa?next={_urlquote(dest, safe='')}", status_code=302)
+    elsewhere = _enrolled_redirect(session, user, full_session, next)
+    if elsewhere is not None:
+        return elsewhere
+    return _setup_mfa_html(session, user, next)
 
+
+def _setup_mfa_html(session: Session, user: UserAccount, next: str,
+                    error: str = "", status_code: int = 200) -> HTMLResponse:
+    """The setup page. Only for a user who is not enrolled: it shows the secret."""
     cred = get_or_create_mfa_secret(session, user.id)
     secret = crypto.decrypt(cred.totp_secret_enc or "")
     uri    = totp_provisioning_uri(cred, user, APP_NAME)
@@ -615,9 +645,9 @@ def setup_mfa_page(request: Request, next: str = "/",
         "<!-- QR_SVG -->":    _SafeHTML(qr_svg),
         "<!-- SETUP_KEY -->": secret,
         "<!-- NEXT -->":      next,
-        "<!-- ERROR -->":     "",
+        "<!-- ERROR -->":     error,
         "<!-- SKIP_HIDDEN -->": "" if skippable else "hidden",
-    }))
+    }), status_code=status_code)
 
 
 @router.post("/setup-mfa", response_class=HTMLResponse)
@@ -632,15 +662,25 @@ async def setup_mfa_submit(
     user = None
     if claims:
         user = session.query(UserAccount).filter_by(id=claims["uid"]).first()
+    full_session = user is not None
     if user is None:
         user = _mfa_pending_user(request, session)
     if user is None:
         return RedirectResponse("/login", status_code=302)
 
+    elsewhere = _enrolled_redirect(session, user, full_session, next)
+    if elsewhere is not None:
+        return elsewhere
+
+    def _page(msg: str, status: int = 200) -> HTMLResponse:
+        return _setup_mfa_html(session, user, next, msg, status)
+
     cred = session.query(MfaCredential).filter_by(user_id=user.id).first()
-    if not cred or not verify_totp(cred, code):
-        return RedirectResponse(url=f"/setup-mfa?next={_urlquote(next, safe='')}",
-                                status_code=302)
+    accepted, wait = _check_mfa_code(request, user, cred, code)
+    if wait:
+        return _throttled(_page, wait)
+    if not accepted:
+        return _page("Invalid 6-digit code. Try again.", 401)
 
     cred.is_enabled = True
     user.last_login_at = datetime.utcnow()
@@ -649,7 +689,7 @@ async def setup_mfa_submit(
     dest = _safe_next(next)
     resp = RedirectResponse(url=dest, status_code=302)
     # If the caller is mid-login, finalise the session now.
-    if not claims:
+    if not full_session:
         resp.set_cookie(SESSION_COOKIE, make_session_token(user),
                         max_age=SESSION_TTL, **cookie_kwargs(request))
         resp.delete_cookie(MFA_PENDING_COOKIE)

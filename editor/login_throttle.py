@@ -1,6 +1,6 @@
-"""Throttle password and TOTP guessing on /login and /mfa (SEC-08).
+"""Throttle password and TOTP guessing on /login, /mfa and /setup-mfa (SEC-08).
 
-nginx has a `limit_req` zone for these paths too, but that only helps a
+nginx has a `limit_req` zone for /login and /mfa too, but that only helps a
 deployment that runs the bundled nginx. This one lives in the app, so it holds
 behind any ingress.
 
