@@ -8,8 +8,9 @@
 # -k` at the tag installs the WRONG version — silently, and only for the people
 # who are not us.
 #
-# So the release process is: commit "release: vX.Y.Z" bumping newTag, then tag
-# THAT commit. This is what refuses to release when the two disagree.
+# So the release process (RELEASING.md) is: commit "release: vX.Y.Z" bumping
+# newTag, then tag THAT commit. This is what refuses to release when the two
+# disagree.
 #
 # A FILE rather than a `run:` block, for the same reason as
 # ci-in-container.sh: it can be exercised without pushing a tag. That is what

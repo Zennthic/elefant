@@ -529,18 +529,35 @@ jobs:
   # `build` and here.
   pin-release:
     name: Pin release tags
-    needs: [changes, build, build-amd64]
-    # `always()` because build-amd64 is SKIPPED while the repo is private, and
-    # a skipped dependency would otherwise skip this job too — taking `deploy`
-    # with it. The explicit result checks below are what actually gate: `build`
-    # must have succeeded, and build-amd64 must not have FAILED (skipped is
-    # fine, and is the normal case today).
+    needs: [changes, test, test-ui, build, build-amd64]
+    # `!cancelled()` because a skipped dependency would otherwise skip this job
+    # too, taking `deploy` with it. The explicit result checks below are what
+    # actually gate.
+    #
+    # It runs on EVERY push to main that passes its tests, including one that
+    # changed no service directory. A release commit (a `newTag` bump in
+    # deploy/k8s/base, notes under docs/releases/) changes none, so `build` is
+    # skipped; before this, so was this job, `main-<sha7>` was never created,
+    # and release.yml had nothing to retag. With nothing built, every service
+    # is pinned from `candidate`, its most recent build. A release still
+    # retags; it never rebuilds. `search-check` then runs on that exact set,
+    # so a release commit whose images cannot search goes red before anybody
+    # tags it.
+    #
+    # So `build` must have succeeded, or have been skipped because nothing
+    # changed. The tests must have passed either way: they ran, and a commit
+    # whose tests failed must not get a tag a release could be cut from.
+    # build-amd64 must not have FAILED (skipped is fine: it is skipped when
+    # nothing changed, and while the repo is private).
     if: |
       !cancelled() &&
       github.repository == 'zennthic/elefant' &&
-      needs.changes.outputs.services != '[]' &&
+      needs.changes.result == 'success' &&
       needs.changes.outputs.services != '' &&
-      needs.build.result == 'success' &&
+      needs.test.result == 'success' &&
+      needs['test-ui'].result == 'success' &&
+      (needs.build.result == 'success' ||
+        (needs.changes.outputs.services == '[]' && needs.build.result == 'skipped')) &&
       needs['build-amd64'].result != 'failure' &&
       needs['build-amd64'].result != 'cancelled'
     runs-on: [self-hosted, macOS]
@@ -569,6 +586,9 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Collect the per-architecture digests
+        # Nothing was built when no service changed, so there are no digests
+        # to collect, and every service is pinned from `candidate` below.
+        if: needs.changes.outputs.services != '[]'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/digests
