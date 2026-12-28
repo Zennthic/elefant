@@ -144,8 +144,17 @@ def burn_password_check(plain: str) -> None:
 
 # ── Session JWT helpers ────────────────────────────────────────────────────
 
+# The session cookie and the mid-login cookie are signed with the same secret,
+# so the signature alone does not say which one a token is. Each carries the
+# stage it was issued for, and each decoder accepts only its own. Any further
+# token signed with SESSION_SECRET needs a stage of its own.
+_STAGE_SESSION = "session"
+_STAGE_MFA     = "mfa"
+
+
 def make_session_token(user: UserAccount) -> str:
     payload = {
+        "stage":   _STAGE_SESSION,
         "sub":     user.full_username,
         "uid":     user.id,
         "oid":     user.org_id,
@@ -164,6 +173,10 @@ def decode_session_token(token: str) -> Optional[dict]:
         return None
     try:
         payload = jwt.decode(token, SESSION_SECRET, algorithms=["HS256"])
+        # A session issued before the claim existed has no stage. It stays
+        # valid until it expires, so an upgrade signs nobody out.
+        if payload.get("stage", _STAGE_SESSION) != _STAGE_SESSION:
+            return None
         if "uid" not in payload:
             return None
         return {
@@ -191,7 +204,7 @@ def bump_session_epoch(user: UserAccount) -> None:
 def make_mfa_pending_token(user_id: str) -> str:
     payload = {
         "uid":   user_id,
-        "stage": "mfa",
+        "stage": _STAGE_MFA,
         "exp":   int(time.time()) + MFA_PENDING_TTL,
     }
     return jwt.encode(payload, SESSION_SECRET, algorithm="HS256")
@@ -202,7 +215,7 @@ def decode_mfa_pending_token(token: str) -> Optional[str]:
         return None
     try:
         payload = jwt.decode(token, SESSION_SECRET, algorithms=["HS256"])
-        if payload.get("stage") != "mfa":
+        if payload.get("stage") != _STAGE_MFA:
             return None
         return payload.get("uid")
     except Exception:
