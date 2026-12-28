@@ -94,6 +94,10 @@ default.
 | `LOGIN_THROTTLE_ACCOUNT_IP_LIMIT` | not passed | `5` | optional | restart | Failed logins for one account from one IP address before that pair is locked. |
 | `LOGIN_THROTTLE_ACCOUNT_LIMIT` | not passed | `50` | optional | restart | Failed logins for one account, from any address, before the account is locked. |
 
+The login throttle counts wrong passwords and wrong MFA codes, on the sign-in
+pages and on the MFA setup page. A lock ends by itself, and an attempt that is
+refused while it lasts does not make it longer.
+
 The login throttle and the registration limit hold their counters in memory,
 per editor process. A value that is not an integer falls back to the default.
 

@@ -40,6 +40,9 @@
     .btn { width:100%; padding:0.625rem 1rem; background:var(--accent); color:var(--on-accent); border:none;
            border-radius:var(--radius-sm); font-weight: 550; cursor:pointer; margin-top:0.75rem; }
     .btn:hover { background:var(--accent-hover); }
+    .error { color:var(--danger); font-size:0.8125rem; margin-bottom:1rem; padding:0.5rem 0.75rem;
+             background:var(--dangerbg); border:1px solid var(--dangerline); border-radius:var(--radius-xs); display:none; }
+    .error:not(:empty) { display:block; }
     .help { font-size:0.8125rem; color:var(--muted); margin-bottom:0.75rem; }
     .skip { margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--line); text-align:center; }
     .skip p { font-size:0.8125rem; color:var(--muted); margin-bottom:0.25rem; }
@@ -53,6 +56,7 @@
   <h1>Set up two-factor authentication</h1>
   <p class="subtitle">Scan with your authenticator app</p>
   <p class="username"><!-- USERNAME --></p>
+  <p class="error"><!-- ERROR --></p>
   <div class="qr"><!-- QR_SVG --></div>
   <p class="help">Or enter this setup key manually:</p>
   <div class="setup-key"><!-- SETUP_KEY --></div>
