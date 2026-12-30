@@ -24,7 +24,7 @@ TAG="${1:?usage: test-published-search.sh <image tag, e.g. main-1234567>}"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PROJECT="${SEARCH_TEST_PROJECT:-elefant-searchtest-$$}"
 CLIENT="$PROJECT-client"
-CLIENT_IMAGE="${CI_IMAGE:-python:3.11.16-slim-trixie}"
+CLIENT_IMAGE="${CI_IMAGE:-python:3.11.17-slim-trixie}"
 IMAGES="ghcr.io/zennthic/elefant"
 # `never` runs images that were built on this machine, to rehearse a change.
 PULL="${SEARCH_TEST_PULL:-always}"
