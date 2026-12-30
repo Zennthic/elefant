@@ -16,6 +16,6 @@
   },
   "dependencies": {
     "linkedom": "0.18.15",
-    "mermaid": "11.16.1"
+    "mermaid": "13.0.0"
   }
 }
