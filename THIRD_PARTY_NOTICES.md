@@ -24,30 +24,30 @@ taken from esbuild's metafile, so it names only the packages the bundle contains
 
 | Package | Version | License | Copyright |
 |---|---|---|---|
-| [@tiptap/core](https://www.npmjs.com/package/@tiptap/core) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-blockquote](https://www.npmjs.com/package/@tiptap/extension-blockquote) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-bold](https://www.npmjs.com/package/@tiptap/extension-bold) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-code](https://www.npmjs.com/package/@tiptap/extension-code) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-code-block](https://www.npmjs.com/package/@tiptap/extension-code-block) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-document](https://www.npmjs.com/package/@tiptap/extension-document) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-hard-break](https://www.npmjs.com/package/@tiptap/extension-hard-break) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-heading](https://www.npmjs.com/package/@tiptap/extension-heading) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-horizontal-rule](https://www.npmjs.com/package/@tiptap/extension-horizontal-rule) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-image](https://www.npmjs.com/package/@tiptap/extension-image) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-italic](https://www.npmjs.com/package/@tiptap/extension-italic) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-link](https://www.npmjs.com/package/@tiptap/extension-link) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-list](https://www.npmjs.com/package/@tiptap/extension-list) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-paragraph](https://www.npmjs.com/package/@tiptap/extension-paragraph) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-strike](https://www.npmjs.com/package/@tiptap/extension-strike) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-table](https://www.npmjs.com/package/@tiptap/extension-table) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-text](https://www.npmjs.com/package/@tiptap/extension-text) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extension-underline](https://www.npmjs.com/package/@tiptap/extension-underline) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/extensions](https://www.npmjs.com/package/@tiptap/extensions) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/pm](https://www.npmjs.com/package/@tiptap/pm) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
-| [@tiptap/starter-kit](https://www.npmjs.com/package/@tiptap/starter-kit) | 3.32.0 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/core](https://www.npmjs.com/package/@tiptap/core) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-blockquote](https://www.npmjs.com/package/@tiptap/extension-blockquote) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-bold](https://www.npmjs.com/package/@tiptap/extension-bold) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-code](https://www.npmjs.com/package/@tiptap/extension-code) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-code-block](https://www.npmjs.com/package/@tiptap/extension-code-block) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-document](https://www.npmjs.com/package/@tiptap/extension-document) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-hard-break](https://www.npmjs.com/package/@tiptap/extension-hard-break) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-heading](https://www.npmjs.com/package/@tiptap/extension-heading) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-horizontal-rule](https://www.npmjs.com/package/@tiptap/extension-horizontal-rule) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-image](https://www.npmjs.com/package/@tiptap/extension-image) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-italic](https://www.npmjs.com/package/@tiptap/extension-italic) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-link](https://www.npmjs.com/package/@tiptap/extension-link) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-list](https://www.npmjs.com/package/@tiptap/extension-list) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-paragraph](https://www.npmjs.com/package/@tiptap/extension-paragraph) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-strike](https://www.npmjs.com/package/@tiptap/extension-strike) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-table](https://www.npmjs.com/package/@tiptap/extension-table) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-text](https://www.npmjs.com/package/@tiptap/extension-text) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extension-underline](https://www.npmjs.com/package/@tiptap/extension-underline) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/extensions](https://www.npmjs.com/package/@tiptap/extensions) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/pm](https://www.npmjs.com/package/@tiptap/pm) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
+| [@tiptap/starter-kit](https://www.npmjs.com/package/@tiptap/starter-kit) | 3.35.3 | MIT | Copyright (c) 2025, Tiptap GmbH |
 | [entities](https://www.npmjs.com/package/entities) | 4.5.0 | BSD-2-Clause | Copyright (c) Felix Böhm |
 | [linkify-it](https://www.npmjs.com/package/linkify-it) | 5.0.4 | MIT | Copyright (c) 2015 Vitaly Puzrin. |
-| [linkifyjs](https://www.npmjs.com/package/linkifyjs) | 4.3.3 | MIT | Copyright (c) 2024 Nick Frasser |
+| [linkifyjs](https://www.npmjs.com/package/linkifyjs) | 4.4.0 | MIT | Copyright (c) 2024 Nick Frasser |
 | [markdown-it](https://www.npmjs.com/package/markdown-it) | 14.4.0 | MIT | Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin. |
 | [markdown-it-task-lists](https://www.npmjs.com/package/markdown-it-task-lists) | 2.1.1 | ISC | Copyright (c) 2016, Revin Guillen |
 | [mdurl](https://www.npmjs.com/package/mdurl) | 2.0.0 | MIT | Copyright (c) 2015 Vitaly Puzrin, Alex Kocharin. |
@@ -297,7 +297,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @tiptap/core@3.32.0, @tiptap/extension-blockquote@3.32.0, @tiptap/extension-bold@3.32.0, @tiptap/extension-code@3.32.0, @tiptap/extension-code-block@3.32.0, @tiptap/extension-document@3.32.0, @tiptap/extension-hard-break@3.32.0, @tiptap/extension-heading@3.32.0, @tiptap/extension-horizontal-rule@3.32.0, @tiptap/extension-image@3.32.0, @tiptap/extension-italic@3.32.0, @tiptap/extension-link@3.32.0, @tiptap/extension-list@3.32.0, @tiptap/extension-paragraph@3.32.0, @tiptap/extension-strike@3.32.0, @tiptap/extension-table@3.32.0, @tiptap/extension-text@3.32.0, @tiptap/extension-underline@3.32.0, @tiptap/extensions@3.32.0, @tiptap/pm@3.32.0, @tiptap/starter-kit@3.32.0
+### @tiptap/core@3.35.3, @tiptap/extension-blockquote@3.35.3, @tiptap/extension-bold@3.35.3, @tiptap/extension-code@3.35.3, @tiptap/extension-code-block@3.35.3, @tiptap/extension-document@3.35.3, @tiptap/extension-hard-break@3.35.3, @tiptap/extension-heading@3.35.3, @tiptap/extension-horizontal-rule@3.35.3, @tiptap/extension-image@3.35.3, @tiptap/extension-italic@3.35.3, @tiptap/extension-link@3.35.3, @tiptap/extension-list@3.35.3, @tiptap/extension-paragraph@3.35.3, @tiptap/extension-strike@3.35.3, @tiptap/extension-table@3.35.3, @tiptap/extension-text@3.35.3, @tiptap/extension-underline@3.35.3, @tiptap/extensions@3.35.3, @tiptap/pm@3.35.3, @tiptap/starter-kit@3.35.3
 
 ```
 MIT License
@@ -366,7 +366,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### linkifyjs@4.3.3
+### linkifyjs@4.4.0
 
 ```
 Copyright (c) 2024 Nick Frasser

@@ -226,8 +226,15 @@ function stubMermaid(win) {
       && ['db', 'queue'].every((id) => /\bstore\b/.test(nodeClass(id)))
       && ['web1', 'web2', 'api', 'jobs'].every((id) => /\bworker\b/.test(nodeClass(id))),
     '`class` assigns each node its classDef', `node classes: ${q('g.node').map((g) => g.id + '=' + g.getAttribute('class')).join(', ')}`);
-  check(/\.entry\s*(?:>|&gt;)\s*\*\s*\{[^}]*fill:\s*#ffd166/.test(css) && /\.store\s*(?:>|&gt;)\s*\*\s*\{[^}]*fill:\s*#06d6a0/.test(css)
-      && /\.worker\s*(?:>|&gt;)\s*\*\s*\{[^}]*fill:\s*#118ab2/.test(css),
+  // jsdom from 31 reports a stylesheet's colours normalised (`#ffd166` reads
+  // back as `rgb(255, 209, 102)`); Mermaid writes the same rule either way, so
+  // either spelling of exactly that colour counts.
+  const colour = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `(?:${hex}|rgb\\(\\s*${r},\\s*${g},\\s*${b}\\s*\\))`;
+  };
+  const fills = (cls, hex) => new RegExp(`\\.${cls}\\s*(?:>|&gt;)\\s*\\*\\s*\\{[^}]*fill:\\s*${colour(hex)}`, 'i').test(css);
+  check(fills('entry', '#ffd166') && fills('store', '#06d6a0') && fills('worker', '#118ab2'),
     'and the classDef colours are in the diagram\'s stylesheet', 'a classDef colour is missing from the SVG <style>');
 
   const clusterStyle = (id) => ((q('g.cluster').find((g) => g.id.endsWith(`-${id}`)) || { querySelector: () => null })
