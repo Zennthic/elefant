@@ -1,4 +1,4 @@
-FROM python:3.11.17-slim-trixie
+FROM python:3.11.18-slim-trixie
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libpq-dev \
