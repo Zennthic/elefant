@@ -1,7 +1,7 @@
 # Direct dependencies only, each pinned exactly. The versions are what the
 # stage image installed when these were last floating, so pinning changed
 # nothing that runs. Dependabot (.github/dependabot.yml) proposes the bumps.
-fastapi==0.168.5
+fastapi==0.170.4
 # Pinned directly, and kept in step with editor/requirements.txt (see there).
 starlette==1.11.2
 uvicorn[standard]==0.58.0
